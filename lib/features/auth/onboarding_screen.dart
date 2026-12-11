@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/focus_panel.dart';
 import '../../shared/widgets/pill_button.dart';
 import 'auth_controller.dart';
 
@@ -42,29 +43,63 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 480),
             child: ListView(
-              padding: const EdgeInsets.all(28),
+              padding: const EdgeInsets.all(24),
               children: [
-                const SizedBox(height: 32),
-                Image.asset(
-                  'assets/images/tomato.png',
-                  height: 190,
-                  errorBuilder: (_, _, _) => Icon(
-                    Icons.timer_outlined,
-                    size: 150,
-                    color: theme.colorScheme.primary,
+                FocusPanel(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'FOCUS TIME',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: FocusPanel.ink,
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Center(
+                          child: DecoratedBox(
+                            decoration: const BoxDecoration(
+                              color: FocusPanel.softInk,
+                              shape: BoxShape.circle,
+                            ),
+                            child: SizedBox.square(
+                              dimension: 144,
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Image.asset(
+                                  'assets/images/tomato.png',
+                                  fit: BoxFit.contain,
+                                  excludeFromSemantics: true,
+                                  errorBuilder: (_, _, _) => Icon(
+                                    Icons.timer_outlined,
+                                    size: 80,
+                                    color:
+                                        theme.colorScheme.brightness ==
+                                            Brightness.dark
+                                        ? const Color(0xFF9E2A22)
+                                        : theme.colorScheme.primary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 32),
+                const SizedBox(height: 24),
                 Text(
-                  'Fokus satu sesi demi satu sesi.',
-                  textAlign: TextAlign.center,
+                  'Belajar lebih fokus,\nsatu sesi setiap kali.',
                   style: theme.textTheme.headlineLarge,
                 ),
                 const SizedBox(height: 12),
                 Text(
                   'Atur waktu belajar dan istirahatmu dengan Pomodoro. '
                   'Progres disimpan secara lokal di perangkat ini.',
-                  textAlign: TextAlign.center,
                   style: theme.textTheme.bodyLarge?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

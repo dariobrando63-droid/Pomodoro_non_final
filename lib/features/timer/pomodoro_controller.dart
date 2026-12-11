@@ -125,6 +125,26 @@ class PomodoroController extends ChangeNotifier {
     await _persist();
   }
 
+  /// Membatalkan sesi saat ini tanpa menambah hitungan fokus.
+  Future<void> cancelSession() async {
+    if (timer.status == TimerStatus.ready) return;
+    _ticker?.cancel();
+    _ticker = null;
+    final seconds = settings.secondsFor(timer.mode);
+    tick.value = seconds;
+    _data = _data.copyWith(
+      timer: PomodoroTimerState(
+        mode: timer.mode,
+        status: TimerStatus.cancelled,
+        remainingSeconds: seconds,
+        durationSeconds: seconds,
+        cyclePosition: timer.cyclePosition,
+      ),
+    );
+    _notify();
+    await _persist();
+  }
+
   /// Mengembalikan timer ke durasi mode saat ini tanpa mengubah siklus.
   Future<void> reset() async {
     _ticker?.cancel();

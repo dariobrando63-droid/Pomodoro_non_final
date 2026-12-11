@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'app_colors.dart';
 import 'app_text_styles.dart';
 
-/// Membentuk tema Material yang mengikuti palet Pomodoro Belajar.
+/// Membentuk tema Material yang mengikuti palet FocusTime.
 abstract final class AppTheme {
   static const focus = AppColors.lightPrimary;
   static const shortBreak = AppColors.lightShortBreak;
@@ -31,9 +31,7 @@ abstract final class AppTheme {
       brightness: brightness,
       primary: primary,
       onPrimary: isLight ? Colors.white : AppColors.darkBackground,
-      secondary: isLight
-          ? AppColors.lightShortBreak
-          : AppColors.darkShortBreak,
+      secondary: isLight ? AppColors.lightShortBreak : AppColors.darkShortBreak,
       onSecondary: isLight ? Colors.white : AppColors.darkBackground,
       error: isLight ? AppColors.lightError : const Color(0xFFFFB4AB),
       onError: isLight ? Colors.white : AppColors.darkBackground,
@@ -53,9 +51,7 @@ abstract final class AppTheme {
           ? AppColors.lightShortBreakContainer
           : AppColors.darkSurfaceHigh,
       onSecondaryContainer: foreground,
-      tertiary: isLight
-          ? AppColors.lightLongBreak
-          : AppColors.darkLongBreak,
+      tertiary: isLight ? AppColors.lightLongBreak : AppColors.darkLongBreak,
       onTertiary: isLight ? Colors.white : AppColors.darkBackground,
       tertiaryContainer: isLight
           ? AppColors.lightLongBreakContainer
@@ -64,9 +60,7 @@ abstract final class AppTheme {
       surfaceTint: primary,
       inverseSurface: foreground,
       onInverseSurface: background,
-      inversePrimary: isLight
-          ? AppColors.darkPrimary
-          : AppColors.lightPrimary,
+      inversePrimary: isLight ? AppColors.darkPrimary : AppColors.lightPrimary,
       scrim: Colors.black,
     );
     return ThemeData(
@@ -80,8 +74,29 @@ abstract final class AppTheme {
         backgroundColor: background,
         foregroundColor: foreground,
         elevation: 0,
+        scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: AppTextStyles.create(foreground).titleMedium,
+        titleTextStyle: AppTextStyles.create(foreground).titleLarge,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        height: 68,
+        backgroundColor: surface,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: scheme.primaryContainer,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            color: states.contains(WidgetState.selected) ? primary : secondary,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => TextStyle(
+            fontSize: 14,
+            color: foreground,
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w700
+                : FontWeight.w500,
+          ),
+        ),
       ),
       cardTheme: CardThemeData(
         color: surface,
@@ -108,7 +123,7 @@ abstract final class AppTheme {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: foreground, width: 1.5),
+          borderSide: BorderSide(color: primary, width: 2),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(

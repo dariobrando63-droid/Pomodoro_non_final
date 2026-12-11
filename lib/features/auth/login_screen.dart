@@ -98,7 +98,7 @@ class _LoginScreenState extends State<LoginScreen> {
               padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
               children: [
                 _AuthBrand(),
-                const SizedBox(height: 32),
+                const SizedBox(height: 20),
                 Text(
                   'Selamat datang kembali',
                   style: theme.textTheme.headlineLarge,
@@ -258,23 +258,41 @@ class _LoginScreenState extends State<LoginScreen> {
 
 class _AuthBrand extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Image.asset(
-        'assets/images/tomato.png',
-        width: 42,
-        height: 42,
-        errorBuilder: (_, _, _) =>
-            const Icon(Icons.local_florist_outlined, size: 40),
-      ),
-      const SizedBox(width: 10),
-      Text(
-        'POMODORO BELAJAR',
-        style: Theme.of(context).textTheme.labelLarge
-            ?.copyWith(letterSpacing: 1.4),
-      ),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Row(
+      children: [
+        Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: colors.primaryContainer,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(9),
+            child: Image.asset(
+              'assets/images/tomato.png',
+              excludeFromSemantics: true,
+              errorBuilder: (_, _, _) =>
+                  Icon(Icons.timer_outlined, color: colors.primary),
+            ),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            'FOCUS TIME',
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: colors.primary,
+              letterSpacing: 1.2,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _InlineMessage extends StatelessWidget {

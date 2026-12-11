@@ -2,7 +2,7 @@
 enum PomodoroMode { focus, shortBreak, longBreak }
 
 /// Kondisi timer yang dapat dipulihkan setelah aplikasi dibuka kembali.
-enum TimerStatus { ready, running, paused }
+enum TimerStatus { ready, running, paused, completed, cancelled }
 
 /// Durasi sesi dan jumlah fokus sebelum istirahat panjang.
 class PomodoroSettings {

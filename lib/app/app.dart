@@ -5,14 +5,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/auth_storage.dart';
 import '../data/pomodoro_storage.dart';
+import '../data/productivity_storage.dart';
 import '../features/auth/auth_controller.dart';
-import '../features/auth/forgot_password_screen.dart';
+import '../features/auth/forgot_pass  word_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/onboarding_screen.dart';
 import '../features/auth/profile_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/timer/pomodoro_controller.dart';
-import '../features/timer/timer_screen.dart';
+import '../features/productivity/productivity_controller.dart';
+import '../features/productivity/productivity_screen.dart';
 import 'routes.dart';
 import 'theme/app_theme.dart';
 
@@ -46,14 +48,14 @@ class _PomodoroAppState extends State<PomodoroApp> {
     builder: (context, snapshot) {
       if (snapshot.hasError) {
         return MaterialApp(
-          title: 'Pomodoro Belajar',
+          title: 'FocusTime',
           theme: AppTheme.light(),
           home: _LoadFailure(error: snapshot.error!),
         );
       }
       if (!snapshot.hasData) {
         return MaterialApp(
-          title: 'Pomodoro Belajar',
+          title: 'FocusTime',
           theme: AppTheme.light(),
           home: const Scaffold(
             body: Center(child: CircularProgressIndicator()),
@@ -77,6 +79,7 @@ class _AuthenticatedApp extends StatefulWidget {
 class _AuthenticatedAppState extends State<_AuthenticatedApp> {
   String? _timerAccountId;
   PomodoroController? _timerController;
+  ProductivityController? _productivityController;
   Future<PomodoroController>? _timerFuture;
 
   @override
@@ -91,6 +94,8 @@ class _AuthenticatedAppState extends State<_AuthenticatedApp> {
     if (sessionId == _timerAccountId) return;
     _timerController?.dispose();
     _timerController = null;
+    _productivityController?.dispose();
+    _productivityController = null;
     _timerAccountId = sessionId;
     if (sessionId == null) {
       _timerFuture = null;
@@ -104,6 +109,9 @@ class _AuthenticatedAppState extends State<_AuthenticatedApp> {
     final preferences = await SharedPreferences.getInstance();
     final controller = PomodoroController(
       storage: PomodoroStorage(preferences, accountId: accountId),
+    );
+    _productivityController = ProductivityController(
+      storage: ProductivityStorage(preferences, accountId: accountId),
     );
     await controller.restore();
     if (!mounted || widget.auth.currentSessionId != accountId) {
@@ -159,8 +167,11 @@ class _AuthenticatedAppState extends State<_AuthenticatedApp> {
             body: Center(child: CircularProgressIndicator()),
           );
         }
-        return TimerScreen(
-          controller: snapshot.requireData,
+        final productivity = _productivityController;
+        if (productivity == null) return const SizedBox.shrink();
+        return ProductivityShell(
+          productivity: productivity,
+          timer: snapshot.requireData,
           accountName: account?.nama ?? 'Pengguna tamu',
           onProfile: account == null
               ? null
@@ -175,7 +186,7 @@ class _AuthenticatedAppState extends State<_AuthenticatedApp> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.auth,
     builder: (context, _) => MaterialApp(
-      title: 'Pomodoro Belajar',
+      title: 'FocusTime',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
@@ -189,6 +200,7 @@ class _AuthenticatedAppState extends State<_AuthenticatedApp> {
   void dispose() {
     widget.auth.removeListener(_onAuthChanged);
     _timerController?.dispose();
+    _productivityController?.dispose();
     unawaited(
       _timerFuture?.then<void>((controller) {
         if (!identical(controller, _timerController)) controller.dispose();

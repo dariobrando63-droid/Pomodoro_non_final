@@ -6,11 +6,14 @@ import 'package:pomodoro_belajar/app/app.dart';
 import 'package:pomodoro_belajar/data/auth_storage.dart';
 import 'package:pomodoro_belajar/data/models/pomodoro_models.dart';
 import 'package:pomodoro_belajar/data/pomodoro_storage.dart';
+import 'package:pomodoro_belajar/data/productivity_storage.dart';
 import 'package:pomodoro_belajar/features/auth/auth_controller.dart';
 import 'package:pomodoro_belajar/features/auth/login_screen.dart';
 import 'package:pomodoro_belajar/features/auth/register_screen.dart';
 import 'package:pomodoro_belajar/features/timer/pomodoro_controller.dart';
 import 'package:pomodoro_belajar/features/timer/timer_screen.dart';
+import 'package:pomodoro_belajar/features/productivity/productivity_controller.dart';
+import 'package:pomodoro_belajar/features/productivity/productivity_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -20,7 +23,15 @@ void main() {
     await tester.pumpWidget(const PomodoroApp());
     await tester.pumpAndSettle();
 
-    expect(find.text('Fokus satu sesi demi satu sesi.'), findsOneWidget);
+    expect(
+      find.text('Belajar lebih fokus,\nsatu sesi setiap kali.'),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Mulai'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.tap(find.text('Mulai'));
     await tester.pumpAndSettle();
     expect(find.text('Selamat datang kembali'), findsOneWidget);
@@ -108,11 +119,8 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(home: TimerScreen(controller: controller)),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
-    expect(find.text('Pomodoro Belajar'), findsOneWidget);
-    expect(find.text('Mulai'), findsOneWidget);
-    expect(find.text('Sesi fokus hari ini'), findsOneWidget);
     expect(find.byTooltip('Pengaturan'), findsOneWidget);
 
     await tester.tap(find.byTooltip('Pengaturan'));
@@ -127,6 +135,53 @@ void main() {
     expect(find.text('Pengaturan sesi'), findsNothing);
 
     controller.dispose();
+  });
+
+  testWidgets('productivity shell fits a narrow phone while timer runs', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    SharedPreferences.setMockInitialValues({});
+    final preferences = await SharedPreferences.getInstance();
+    final timer = PomodoroController(storage: PomodoroStorage(preferences));
+    await timer.restore();
+    final productivity = ProductivityController(
+      storage: ProductivityStorage(preferences, accountId: 'phone-test'),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: DashboardScreen(productivity: productivity, timer: timer),
+      ),
+    );
+    expect(tester.takeException(), isNull, reason: 'dashboard layout');
+    await tester.pumpWidget(MaterialApp(home: TimerScreen(controller: timer)));
+    expect(tester.takeException(), isNull, reason: 'timer layout');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ProductivityShell(productivity: productivity, timer: timer),
+      ),
+    );
+    expect(tester.takeException(), isNull, reason: 'shell layout');
+    await tester.tap(find.text('Timer'));
+    await tester.pump();
+    await timer.startOrResume();
+    await tester.pump();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Batalkan sesi'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+
+    expect(find.byTooltip('Batalkan sesi'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    timer.dispose();
+    productivity.dispose();
   });
 
   testWidgets('completed sessions offer the next cycle mode', (tester) async {

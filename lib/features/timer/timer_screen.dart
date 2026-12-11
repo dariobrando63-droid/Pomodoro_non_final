@@ -2,10 +2,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../app/theme/app_theme.dart';
 import '../../core/utils/format_waktu.dart';
 import '../../core/utils/pesan_semangat.dart';
 import '../../core/utils/pomodoro_cycle_utils.dart';
+import '../../core/notifications/android_session_notifications.dart';
 import '../../core/notifications/web_session_alerts.dart';
 import '../../data/models/pomodoro_models.dart';
 import 'pomodoro_controller.dart';
@@ -89,6 +89,9 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
 
     try {
       HapticFeedback.mediumImpact();
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+        await showSessionNotification(title: title, body: body);
+      }
       if (kIsWeb) {
         try {
           WebSessionAlerts.notifySessionComplete(title: title, body: body);
@@ -189,20 +192,47 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         final controller = widget.controller;
         final mode = controller.timer.mode;
         final details = detailMode(mode);
-        final color = _colorForMode(mode);
+        final scheme = Theme.of(context).colorScheme;
+        final (color, onColor, container) = switch (mode) {
+          PomodoroMode.focus => (
+            scheme.primary,
+            scheme.onPrimary,
+            scheme.primaryContainer,
+          ),
+          PomodoroMode.shortBreak => (
+            scheme.secondary,
+            scheme.onSecondary,
+            scheme.secondaryContainer,
+          ),
+          PomodoroMode.longBreak => (
+            scheme.tertiary,
+            scheme.onTertiary,
+            scheme.tertiaryContainer,
+          ),
+        };
         return Scaffold(
           appBar: AppBar(
             title: Row(
               children: [
                 Image.asset(
                   'assets/images/tomato.png',
-                  width: 34,
-                  height: 34,
-                  errorBuilder: (_, _, _) =>
-                      const Icon(Icons.timer_outlined, size: 30),
+                  width: 26,
+                  height: 26,
+                  excludeFromSemantics: true,
+                  errorBuilder: (_, _, _) => Icon(
+                    Icons.timer_outlined,
+                    size: 26,
+                    color: scheme.primary,
+                  ),
                 ),
                 const SizedBox(width: 10),
-                const Text('Pomodoro Belajar'),
+                const Expanded(
+                  child: Text(
+                    'Timer fokus',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
             actions: [
@@ -231,27 +261,40 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 560),
                 child: ListView(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   children: [
                     _ModeSelector(
                       selected: mode,
                       onSelected: controller.selectMode,
                     ),
-                    if (kIsWeb && !WebSessionAlerts.isReady) ...[
-                      const SizedBox(height: 12),
-                      _WebAlertsCard(
-                        secureContext: WebSessionAlerts.isSecureContext,
-                        permissionDenied: WebSessionAlerts.notificationDenied,
-                        onEnable: _enableWebAlerts,
-                      ),
-                    ],
-                    const SizedBox(height: 22),
-                    Center(
-                      child: _TimerDial(
-                        color: color,
-                        modeLabel: details.label,
-                        durationSeconds: controller.timer.durationSeconds,
-                        remainingSeconds: controller.remainingSecondsListenable,
+                    const SizedBox(height: 12),
+                    Card(
+                      color: container,
+                      margin: EdgeInsets.zero,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            _TimerDial(
+                              color: color,
+                              modeLabel: details.label,
+                              durationSeconds: controller.timer.durationSeconds,
+                              remainingSeconds:
+                                  controller.remainingSecondsListenable,
+                            ),
+                            const SizedBox(height: 16),
+                            _TimerControls(
+                              status: controller.timer.status,
+                              color: color,
+                              onColor: onColor,
+                              onStart: controller.startOrResume,
+                              onPause: controller.pause,
+                              onReset: controller.reset,
+                              onCancel: controller.cancelSession,
+                              onSkip: controller.skip,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(height: 18),
@@ -272,15 +315,14 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
                       const SizedBox(height: 12),
                       const _StorageWarning(),
                     ],
-                    const SizedBox(height: 24),
-                    _TimerControls(
-                      status: controller.timer.status,
-                      color: color,
-                      onStart: controller.startOrResume,
-                      onPause: controller.pause,
-                      onReset: controller.reset,
-                      onSkip: controller.skip,
-                    ),
+                    if (kIsWeb && !WebSessionAlerts.isReady) ...[
+                      const SizedBox(height: 12),
+                      _WebAlertsCard(
+                        secureContext: WebSessionAlerts.isSecureContext,
+                        permissionDenied: WebSessionAlerts.notificationDenied,
+                        onEnable: _enableWebAlerts,
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -289,17 +331,6 @@ class _TimerScreenState extends State<TimerScreen> with WidgetsBindingObserver {
         );
       },
     );
-  }
-
-  Color _colorForMode(PomodoroMode mode) {
-    switch (mode) {
-      case PomodoroMode.focus:
-        return AppTheme.focus;
-      case PomodoroMode.shortBreak:
-        return AppTheme.shortBreak;
-      case PomodoroMode.longBreak:
-        return AppTheme.longBreak;
-    }
   }
 
   @override
@@ -376,27 +407,37 @@ class _ModeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SegmentedButton<PomodoroMode>(
-      segments: const [
-        ButtonSegment(
-          value: PomodoroMode.focus,
-          label: Text('Fokus'),
-          icon: Icon(Icons.center_focus_strong),
-        ),
-        ButtonSegment(
-          value: PomodoroMode.shortBreak,
-          label: Text('Jeda'),
-          icon: Icon(Icons.coffee_outlined),
-        ),
-        ButtonSegment(
-          value: PomodoroMode.longBreak,
-          label: Text('Panjang'),
-          icon: Icon(Icons.self_improvement),
-        ),
-      ],
-      selected: {selected},
-      onSelectionChanged: (values) => onSelected(values.first),
-      showSelectedIcon: false,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final showIcons = constraints.maxWidth >= 390 * scale;
+        return SegmentedButton<PomodoroMode>(
+          direction: constraints.maxWidth < 270 * scale
+              ? Axis.vertical
+              : Axis.horizontal,
+          style: SegmentedButton.styleFrom(minimumSize: const Size(0, 48)),
+          segments: [
+            ButtonSegment(
+              value: PomodoroMode.focus,
+              label: const Text('Fokus'),
+              icon: showIcons ? const Icon(Icons.center_focus_strong) : null,
+            ),
+            ButtonSegment(
+              value: PomodoroMode.shortBreak,
+              label: const Text('Jeda'),
+              icon: showIcons ? const Icon(Icons.coffee_outlined) : null,
+            ),
+            ButtonSegment(
+              value: PomodoroMode.longBreak,
+              label: const Text('Panjang'),
+              icon: showIcons ? const Icon(Icons.self_improvement) : null,
+            ),
+          ],
+          selected: {selected},
+          onSelectionChanged: (values) => onSelected(values.first),
+          showSelectedIcon: false,
+        );
+      },
     );
   }
 }
@@ -419,42 +460,64 @@ class _TimerDial extends StatelessWidget {
     return ValueListenableBuilder<int>(
       valueListenable: remainingSeconds,
       builder: (context, seconds, _) {
+        final theme = Theme.of(context);
         return SizedBox.square(
-          dimension: 270,
+          dimension: 218,
           child: Stack(
             alignment: Alignment.center,
             children: [
               SizedBox.expand(
                 child: CircularProgressIndicator(
                   value: persen(durationSeconds - seconds, durationSeconds),
-                  strokeWidth: 12,
+                  strokeWidth: 8,
                   strokeCap: StrokeCap.round,
-                  backgroundColor: color.withValues(alpha: 0.12),
+                  backgroundColor: color.withValues(alpha: 0.25),
                   valueColor: AlwaysStoppedAnimation(color),
+                  semanticsLabel: 'Progres sesi',
                 ),
               ),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    modeLabel.toUpperCase(),
-                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                      letterSpacing: 2,
-                      color: color,
-                      fontWeight: FontWeight.w700,
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.all(15),
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.surface,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: theme.colorScheme.outline),
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    formatMmSs(seconds),
-                    style: Theme.of(context).textTheme.displayLarge?.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(27),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        modeLabel.toUpperCase(),
+                        style: theme.textTheme.labelLarge?.copyWith(
+                          color: color,
+                          letterSpacing: 1.3,
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text('Satu langkah kecil, satu sesi fokus'),
-                ],
+                    const SizedBox(height: 10),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        formatMmSs(seconds),
+                        semanticsLabel: 'Sisa waktu ${formatMmSs(seconds)}',
+                        style: theme.textTheme.displayLarge?.copyWith(
+                          fontSize: 54,
+                          fontWeight: FontWeight.w800,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -477,8 +540,10 @@ class _CycleProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
       children: [
         Text('Siklus fokus', style: Theme.of(context).textTheme.labelLarge),
         const SizedBox(width: 12),
@@ -530,47 +595,62 @@ class _TimerControls extends StatelessWidget {
   const _TimerControls({
     required this.status,
     required this.color,
+    required this.onColor,
     required this.onStart,
     required this.onPause,
     required this.onReset,
+    required this.onCancel,
     required this.onSkip,
   });
 
   final TimerStatus status;
   final Color color;
+  final Color onColor;
   final VoidCallback onStart;
   final VoidCallback onPause;
   final VoidCallback onReset;
+  final VoidCallback onCancel;
   final VoidCallback onSkip;
 
   @override
   Widget build(BuildContext context) {
     final isRunning = status == TimerStatus.running;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        IconButton.filledTonal(
-          onPressed: onReset,
-          tooltip: 'Atur ulang',
-          icon: const Icon(Icons.restart_alt),
-        ),
-        const SizedBox(width: 16),
         FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: color,
-            padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 16),
+            foregroundColor: onColor,
           ),
           onPressed: isRunning ? onPause : onStart,
           icon: Icon(
             isRunning ? Icons.pause_rounded : Icons.play_arrow_rounded,
           ),
-          label: Text(isRunning ? 'Jeda' : 'Mulai'),
+          label: Text(isRunning ? 'Jeda timer' : 'Mulai timer'),
         ),
-        const SizedBox(width: 16),
-        IconButton.filledTonal(
-          onPressed: onSkip,
-          tooltip: 'Lewati sesi',
-          icon: const Icon(Icons.skip_next_rounded),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          children: [
+            IconButton(
+              onPressed: onReset,
+              tooltip: 'Atur ulang',
+              icon: const Icon(Icons.restart_alt),
+            ),
+            if (isRunning)
+              IconButton(
+                onPressed: onCancel,
+                tooltip: 'Batalkan sesi',
+                icon: const Icon(Icons.stop_rounded),
+              ),
+            IconButton(
+              onPressed: onSkip,
+              tooltip: 'Lewati sesi',
+              icon: const Icon(Icons.skip_next_rounded),
+            ),
+          ],
         ),
       ],
     );
